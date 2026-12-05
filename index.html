@@ -1215,8 +1215,18 @@ function restore(){
  try{
   const d=JSON.parse(storageGet('vibe2yap_draft')||'null');
   if(d&&!d.submitted){
+   // Preserve the participant ID stored with this draft. The initial page
+   // state is created before restore(); calling makeParticipantId() here could
+   // otherwise reuse a newly generated ID and detach the saved draft from its
+   // original Participants row.
    data=d;
-   data.participant=makeParticipantId();
+   const savedParticipant=validParticipantId(d.participant)?d.participant:'';
+   data.participant=savedParticipant||makeParticipantId();
+   if(savedParticipant){
+    try{localStorage.setItem(PARTICIPANT_KEY,savedParticipant);}catch(_e){}
+    try{writeCookie(PARTICIPANT_COOKIE,savedParticipant);}catch(_e){}
+    try{sessionStorage.setItem(PARTICIPANT_KEY,savedParticipant);}catch(_e){}
+   }
    data.registered=false;data.pendingSubmission=!!data.pendingSubmission;
    delete data.accessCode;delete data.accessVerified;
    data.started??=new Date().toISOString();
