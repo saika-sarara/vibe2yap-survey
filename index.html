@@ -2213,7 +2213,7 @@ function jsonpRequest(params,timeoutMs=12000){
   script.async=true;
   script.src=endpoint+'?'+query.toString();
   script.onerror=()=>finish(reject,new Error('The Google Sheets service could not be reached. Check that the Web App is deployed for public access.'));
-  timer=setTimeout(()=>finish(reject,new Error('The Google Sheets service did not respond. The deployment may be unavailable, restricted, or out of date.')),timeoutMs);
+  timer=setTimeout(()=>finish(reject,new Error('The Google Apps Script status check timed out. Verify the current /exec deployment URL and make sure the web app is deployed with Execute as: Me and Who has access: Anyone.')),timeoutMs);
   document.head.appendChild(script);
  });
 }
@@ -2342,12 +2342,12 @@ async function sendToSheet(record){
 
   // Short, progressive polling. Most responses are confirmed on one of the
   // first checks; later checks are only a safety net for slower connections.
-  const retryDelays=[250,500,850,1300,1900];
+  const retryDelays=[350,1100,2200];
   let lastStatusError='';
   for(let attempt=0;attempt<retryDelays.length;attempt++){
    await new Promise(resolve=>setTimeout(resolve,retryDelays[attempt]));
    try{
-    const status=await jsonpRequest({action:'status',participantId:record.participant},2500);
+    const status=await jsonpRequest({action:'status',participantId:record.participant},6500);
     if(!status||status.ok!==true)throw new Error(status?.message||'The server returned an invalid status response.');
     if(status.submitted===true||status.status==='SUBMITTED'){
      markSubmissionConfirmed();
@@ -2368,7 +2368,7 @@ async function sendToSheet(record){
   ]);
   if(postResult?.ok){
    try{
-    const status=await jsonpRequest({action:'status',participantId:record.participant},2500);
+    const status=await jsonpRequest({action:'status',participantId:record.participant},6500);
     if(status?.ok===true&&(status.submitted===true||status.status==='SUBMITTED')){
      markSubmissionConfirmed();
      return true;
@@ -2381,14 +2381,14 @@ async function sendToSheet(record){
 
   data.submitted=false;data.pendingSubmission=true;persistDraft();
   const suffix=postError?' Submission request detail: '+postError:'';
-  setSaveStatus('The spreadsheet has not confirmed that this response was saved yet. Your answers remain in this browser. Keep this browser data and select “Retry central submission”. '+lastStatusError+suffix,false);
-  if(retryButton){retryButton.style.display='inline-flex';retryButton.disabled=false;retryButton.textContent=ic('refresh-cw')+' Retry central submission';}
+  setSaveStatus('The spreadsheet has not confirmed that this response was saved yet. Your answers remain saved in this browser. Do not clear browser data. The researcher should check the Apps Script /exec URL, then confirm Execute as: Me and Who has access: Anyone, and deploy a new version. After that, select “Retry central submission”. '+lastStatusError+suffix,false);
+  if(retryButton){retryButton.style.display='inline-flex';retryButton.disabled=false;retryButton.innerHTML=ic('refresh-cw')+' Retry central submission';}
   return false;
  }catch(error){
   data.submitted=false;data.pendingSubmission=true;
   try{persistDraft();}catch(_e){}
   setSaveStatus((error?.message||'The response could not be submitted.')+' Your answers remain saved locally; reconnect and retry.',false);
-  if(retryButton){retryButton.style.display='inline-flex';retryButton.disabled=false;retryButton.textContent=ic('refresh-cw')+' Retry central submission';}
+  if(retryButton){retryButton.style.display='inline-flex';retryButton.disabled=false;retryButton.innerHTML=ic('refresh-cw')+' Retry central submission';}
   return false;
  }finally{
   submissionInFlight=false;
